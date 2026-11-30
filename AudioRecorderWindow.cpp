@@ -14,11 +14,14 @@
 #include <ParameterWeb.h>
 #include <Path.h>
 #include <PopUpMenu.h>
+#include <ScrollBar.h>
+#include <ScrollView.h>
 #include <StringView.h>
 #include <TextControl.h>
 
 #include "WaveformView.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -47,19 +50,41 @@ public:
 		:
 		BWindow(BRect(150, 150, 450, 450), title, B_TITLED_WINDOW,
 			B_AUTO_UPDATE_SIZE_LIMITS | B_NOT_ZOOMABLE),
-		fWeb(web)
+		fWeb(web),
+		fParamView(paramView)
 	{
+		// BMediaTheme::ViewFor() has no idea how big our window is going to
+		// be, so for the common single-group case it just force-resizes the
+		// BScrollView to a hardcoded 600x400. Measure the actual control
+		// group it wraps (a real, layout-aware BGroupView) and shrink the
+		// scroll view to that instead, so the window doesn't open far
+		// larger than its controls need.
+		BScrollView* scrollView = dynamic_cast<BScrollView*>(paramView);
+		BView* target = scrollView != NULL ? scrollView->Target() : NULL;
+		if (target != NULL) {
+			BSize preferred = target->PreferredSize();
+			scrollView->ResizeTo(
+				std::min(preferred.width + B_V_SCROLL_BAR_WIDTH, 600.0f),
+				std::min(preferred.height + B_H_SCROLL_BAR_HEIGHT, 500.0f));
+		}
+
 		BLayoutBuilder::Group<>(this, B_VERTICAL).Add(paramView);
 	}
 
 	virtual bool QuitRequested()
 	{
+		// fParamView's controls are built directly on top of fWeb's
+		// BParameter objects; deleting fWeb first would leave them
+		// dangling when the window destructor tears down its children.
+		delete fParamView;
+		fParamView = NULL;
 		delete fWeb;
 		return true;
 	}
 
 private:
 	BParameterWeb*	fWeb;
+	BView*			fParamView;
 };
 
 
