@@ -6,10 +6,12 @@
 #include <FilePanel.h>
 #include <LayoutBuilder.h>
 #include <MediaRoster.h>
+#include <MediaTheme.h>
 #include <MenuField.h>
 #include <MenuItem.h>
 #include <Message.h>
 #include <MessageRunner.h>
+#include <ParameterWeb.h>
 #include <Path.h>
 #include <PopUpMenu.h>
 #include <StringView.h>
@@ -29,6 +31,35 @@ enum {
 	kMsgUpdateStatus	= 'ustt',
 	kMsgOpenMixer		= 'mixr',
 	kMsgToggleTone		= 'ttne'
+};
+
+
+// BMediaRoster::StartControlPanel() assumes the node's add-on is itself a
+// launchable standalone application, which is never true for Haiku's
+// generic multi_audio/USB audio driver nodes -- it fails with B_BAD_VALUE
+// on every card. Haiku's own Media preferences doesn't use it either: it
+// builds its own small window from the node's BParameterWeb instead
+// (see MediaWindow::_MakeParamView() in the Haiku source). Mirror that
+// here; this window owns the parameter web and deletes it on close.
+class MixerWindow : public BWindow {
+public:
+	MixerWindow(const char* title, BParameterWeb* web, BView* paramView)
+		:
+		BWindow(BRect(150, 150, 450, 450), title, B_TITLED_WINDOW,
+			B_AUTO_UPDATE_SIZE_LIMITS | B_NOT_ZOOMABLE),
+		fWeb(web)
+	{
+		AddChild(paramView);
+	}
+
+	virtual bool QuitRequested()
+	{
+		delete fWeb;
+		return true;
+	}
+
+private:
+	BParameterWeb*	fWeb;
 };
 
 
@@ -162,16 +193,23 @@ AudioRecorderWindow::MessageReceived(BMessage* message)
 				break;
 			}
 
-			status_t status = BMediaRoster::Roster()->StartControlPanel(
-				fInputs[index].node);
-			if (status != B_OK) {
-				BString text;
-				text << "Could not open this device's control panel: "
-					<< strerror(status)
-					<< "\n\nTry Haiku's Media preferences instead, and "
-						"check the recording gain / input boost there.";
-				(new BAlert("Error", text.String(), "OK"))->Go();
+			BParameterWeb* web = NULL;
+			status_t status = BMediaRoster::Roster()->GetParameterWebFor(
+				fInputs[index].node, &web);
+			BView* paramView = (status == B_OK && web != NULL)
+				? BMediaTheme::ViewFor(web) : NULL;
+
+			if (paramView == NULL) {
+				delete web;
+				(new BAlert("Error",
+					"This device does not provide any mixer controls.",
+					"OK"))->Go();
+				break;
 			}
+
+			MixerWindow* mixerWindow = new MixerWindow(
+				fInputs[index].name.String(), web, paramView);
+			mixerWindow->Show();
 			break;
 		}
 
