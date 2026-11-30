@@ -49,7 +49,7 @@ public:
 			B_AUTO_UPDATE_SIZE_LIMITS | B_NOT_ZOOMABLE),
 		fWeb(web)
 	{
-		AddChild(paramView);
+		BLayoutBuilder::Group<>(this, B_VERTICAL).Add(paramView);
 	}
 
 	virtual bool QuitRequested()
