@@ -69,6 +69,12 @@ public:
 		}
 
 		BLayoutBuilder::Group<>(this, B_VERTICAL).Add(paramView);
+
+		// B_AUTO_UPDATE_SIZE_LIMITS only keeps the min/max size in sync
+		// with the layout -- it doesn't resize the window itself, so
+		// without this the window stayed at the hardcoded frame above
+		// instead of matching the actual panel content.
+		ResizeToPreferred();
 	}
 
 	virtual bool QuitRequested()
