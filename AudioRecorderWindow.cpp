@@ -73,9 +73,11 @@ public:
 
 	virtual bool QuitRequested()
 	{
-		// fParamView's controls are built directly on top of fWeb's
-		// BParameter objects; deleting fWeb first would leave them
-		// dangling when the window destructor tears down its children.
+		// A view still attached to its window can't be deleted directly
+		// (Haiku's debugger traps that: "Call RemoveSelf first"), and we
+		// want it gone before fWeb anyway, since its controls are built
+		// directly on top of fWeb's BParameter objects.
+		fParamView->RemoveSelf();
 		delete fParamView;
 		fParamView = NULL;
 		delete fWeb;
